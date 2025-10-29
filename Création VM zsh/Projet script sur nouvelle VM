@@ -1,0 +1,129 @@
+#!/bin/bash
+
+# création d'un répertoire
+
+mkdir -p setup
+
+# création du fichier log
+
+LOG_FILE="setup/script.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+
+# initialisation de l'installation
+
+echo "Démarrage de l'installation :"
+echo "Mise à jour du système"
+
+sudo apt update -y && sudo apt upgrade -y
+
+# installation des paquets
+
+echo "installation des outils nécessaires"
+sudo apt install -y git nano vim openssh-server
+echo "installation des outils terminés"
+
+# Liste des paquets installés
+
+paquets=$(dpkg --get-selections | grep install | awk '{print $1}')
+debut=1
+echo 'Liste des paquets installés :'
+for i in $paquets; do
+        echo "$debut : $i"
+        ((debut ++))
+done
+
+# configuration git
+
+if ! command -v git &>/dev/null; then
+    echo "Git n'est pas installé correctement"
+    echo "installation de git"
+    sudo apt install -y git
+    echo "L'installation de git est terminée"
+fi
+
+echo "Configuration du git :"
+read -p "Nom du git :" gitname
+read -p "email pour le git :" gitmail
+
+echo "Synchronisation du git"
+git config --global user.name "$gitname"
+git config --global user.email "$gitmail"
+echo "le git a été configuré"
+
+# installation de vim
+
+if ! command -v vim &>/dev/null; then
+    echo "vim n'est pas installé correctement"
+    echo "installation de vim"
+    sudo apt install -y vim
+    echo "L'installation de vim est terminée"
+fi
+
+# installation du paquet curl et vérification de la présence du paquet openssh
+
+echo "installation du paquet curl"
+sudo apt install -y curl
+echo "curl est installé"
+
+if ! command -v sshd &>/dev/null; then
+    echo "openssh n'est pas installé"
+    echo "installation d'openssh"
+    sudo apt install -y openssh-server
+    echo "openssh est installé"
+fi
+
+# création de la clé ssh
+
+echo "Création de la clé ssh"
+mkdir -p "$HOME/.ssh"
+if [ ! -f "$HOME/.ssh/id_rsa.pub" ]; then
+    ssh-keygen -t rsa -b 4096 -N "" -f "$HOME/.ssh/id_rsa" -q
+    echo "La clé ssh a été crée"
+else echo "Une clé ssh existe déjà"
+fi
+
+# création du dépot git
+
+REPO_URL="git@rendu-git.etna-alternance.net:module-10080/activity-54171/group-1062199.git"
+git clone "$REPO_URL"
+echo "Le depot git a été crée"
+
+# installation de zsh
+
+if dpkg -l | grep -q "^ii.*zsh"; then
+   echo "zsh est déjà installé"
+
+else
+   echo "zsh va s'installer"
+   sudo apt-get install -y zsh
+   echo "installation terminée"
+fi
+
+sudo chsh -s /bin/zsh
+echo "zsh est défini par défaut"
+
+# instalation ohmyzsh
+
+echo "Installation de oh-my-zsh : "
+
+if      [ -d ~/.oh-my-zsh ]; then
+        echo "déjà installé"
+else
+        echo "oh-my-zsh n'est pas installé"
+        sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" --unattended
+        echo "installation de oh-my-zsh terminée"
+fi
+
+# création d'alias et stockage dans bashrc
+
+echo "alias gs='git status'" >> ~/.zshrc
+echo "alias ga='git add'" >> ~/.zshrc
+echo "alias gcm='git commit -m'" >> ~/.zshrc
+echo "alias gp='git push'" >> ~/.zshrc
+echo "alias gc='git clone'" >> ~/.zshrc
+
+# activation des alias
+
+source ~/.zshrc
+
+echo "installation terminée :)"
